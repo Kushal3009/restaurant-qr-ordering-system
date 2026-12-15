@@ -1,0 +1,17 @@
+{
+  "name": "restaurant-ordering",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/api"],
+  "scripts": {
+    "dev": "npm run dev:api",
+    "dev:api": "npm run dev --workspace @restaurant/api",
+    "build": "npm run build --workspace @restaurant/api",
+    "start": "npm run start --workspace @restaurant/api",
+    "typecheck": "npm run typecheck --workspace @restaurant/api",
+    "test": "npm run test --workspace @restaurant/api"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

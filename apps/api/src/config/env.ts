@@ -1,0 +1,22 @@
+import { config as loadDotEnv } from 'dotenv';
+import { z } from 'zod';
+
+loadDotEnv({ path: 'apps/api/.env', quiet: true });
+loadDotEnv({ path: '.env', quiet: true });
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4105),
+  APP_ORIGIN: z.url().default('http://localhost:3005'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.string().min(1).optional(),
+});
+
+const result = envSchema.safeParse(process.env);
+
+if (!result.success) {
+  const fields = result.error.issues.map((issue) => issue.path.join('.')).join(', ');
+  throw new Error(`Invalid backend environment configuration: ${fields}`);
+}
+
+export const env = result.data;
