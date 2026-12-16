@@ -85,6 +85,10 @@ export async function checkDatabaseConnection() {
     `SELECT (SELECT max(version) FROM schema_versions) AS version FROM restaurants WHERE id=1`,
   );
   if (v?.version !== migrations.length) throw new Error('Migrations pending');
+  const [settings] = await query<{ count: number }>(
+    'SELECT count(*)::int AS count FROM staff_feature_settings',
+  );
+  if (settings?.count !== 3) throw new Error('Role settings missing');
   await query(`SELECT s.token_hash,u.version,r.role,sr.name,d.revision,v.state,o.decision,i.status,b.amount,a.action
  FROM staff_sessions s,staff_users u,staff_user_roles r,staff_roles sr,dishes d,visits v,orders o,order_items i,bills b,audit_logs a LIMIT 0`);
 }

@@ -1,5 +1,6 @@
 import '@fontsource-variable/manrope';
-import './style.css';
+import '@/styles/base.css';
+import '@/styles/access.css';
 export const metadata = {
   title: 'Saffron · Restaurant staff',
   description: 'Orders, kitchen and table service',

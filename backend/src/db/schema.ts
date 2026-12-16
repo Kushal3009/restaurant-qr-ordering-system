@@ -63,4 +63,12 @@ CREATE TABLE bills (
  CHECK((method IS NULL)=(paid_at IS NULL) AND (paid_at IS NULL)=(paid_by IS NULL))
 );
 `,
+  `
+CREATE TABLE staff_feature_settings (
+ role text PRIMARY KEY REFERENCES staff_roles(name),
+ disabled text[] NOT NULL DEFAULT '{}',
+ version integer NOT NULL DEFAULT 0
+);
+INSERT INTO staff_feature_settings(role) SELECT name FROM staff_roles;
+`,
 ];

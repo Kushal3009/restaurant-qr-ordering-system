@@ -1,3 +1,4 @@
+import type { Access } from '../features/features.service.js';
 import {
   DataTypes,
   Model,
@@ -68,23 +69,52 @@ function menu() {
     );
   return Dish;
 }
-export async function saveDish(
-  actor: number,
-  input: z.infer<typeof menuInput>,
-  existing?: { id: number; revision: number },
-) {
+export async function saveDish(actor: number, input: z.infer<typeof menuInput>) {
   return database().transaction(async (tx) => {
-    const model = menu();
-    const dish = existing
-      ? await model.findByPk(existing.id, { transaction: tx, lock: true })
-      : model.build(input);
-    if (!dish) missing();
-    if (existing && dish.revision !== existing.revision)
-      conflict('The menu changed. Reopen this dish before saving.');
-    if (existing) dish.set({ ...input, revision: dish.revision + 1 });
-    await dish.save({ transaction: tx });
-    await audit(tx, actor, existing ? 'EDIT_DISH' : 'ADD_DISH', dish.id);
+    const dish = await menu().create(input, { transaction: tx });
+    await audit(tx, actor, 'ADD_DISH', dish.id);
     return dish;
+  });
+}
+export async function editDish(
+  actor: number,
+  id: number,
+  revision: number,
+  changes: Partial<z.infer<typeof menuInput>>,
+  access: Access,
+) {
+  // Check every submitted field, even when a value matches the database.
+  if (changes.name !== undefined || changes.category !== undefined) access.requireFeature('editDish');
+  if (changes.price !== undefined) access.requireFeature('changePrice');
+  if (changes.available !== undefined) access.requireFeature('availability');
+  return database().transaction(async (tx) => {
+    const dish = await menu().findByPk(id, { transaction: tx, lock: true });
+    if (!dish) missing();
+    if (dish.revision !== revision) conflict('The menu changed. Reopen this dish before saving.');
+    dish.set(changes);
+    if (!dish.changed())
+      throw new AppError(400, 'UNCHANGED', 'Change at least one field before saving.');
+    dish.revision++;
+    await dish.save({ transaction: tx });
+    await audit(tx, actor, 'EDIT_DISH', dish.id);
+    return { id, revision: dish.revision };
+  });
+}
+export async function dishList(access: Access, forOrder = false) {
+  return menu().findAll({
+    attributes: [
+      'id',
+      'name',
+      'category',
+      'revision',
+      'available',
+      ...(access.can('prices') ? ['price'] : []),
+    ],
+    where: forOrder ? { available: true } : {},
+    order: [
+      ['category', 'ASC'],
+      ['name', 'ASC'],
+    ],
   });
 }
 async function tableLock(tx: Tx, table: number) {
@@ -233,25 +263,27 @@ export async function bill(
     await audit(tx, actor, method ? 'PAID_' + method : 'BILL', visitId);
   });
 }
-export async function board(kitchen: boolean) {
-  // Single statement keeps all orders for the same visit consistent during checkout.
-  const orders =
-    await query(`SELECT o.id,v.table_no AS "table",o.request,o.decision,o.rejection,o.submitted_at AS "createdAt",o.decided_at AS "decidedAt",
- ${kitchen ? '' : `v.id AS "visitId",v.state,b.id AS "billId",b.amount::float8 AS amount,b.method,b.issued_at AS "issuedAt",b.paid_at AS "paidAt",`}
- (SELECT json_agg(json_build_object('id',i.id,'name',i.name,'quantity',i.quantity,'status',i.status,'note',i.note,'changedAt',i.changed_at
- ${kitchen ? '' : ", 'price',i.price,'available',d.available"}) ORDER BY i.id)
+export async function board(access: Access, billingOnly = false) {
+  const kitchen = access.role === 'KITCHEN';
+  const notes = !billingOnly && access.can('requests');
+  const prices = access.can('prices');
+  const bills = access.can('billing');
+  const receipts = access.can('receipts');
+  // Compose fixed server-side projections. Screen visibility alone cannot protect these fields.
+  const orders = await query(`SELECT o.id,v.table_no AS "table",o.decision,
+ ${billingOnly ? '' : 'o.rejection,o.submitted_at AS "createdAt",o.decided_at AS "decidedAt",'}
+ ${notes ? 'o.request,' : ''}
+ ${bills ? 'v.id AS "visitId",v.state,b.id AS "billId",b.amount::float8 AS amount,b.issued_at AS "issuedAt",' : ''}
+ ${bills && receipts ? 'b.method,b.paid_at AS "paidAt",' : ''}
+ (SELECT json_agg(json_build_object('id',i.id,'name',i.name,'quantity',i.quantity,'status',i.status
+ ${notes ? ",'note',i.note" : ''}
+ ${prices ? ",'price',i.price" : ''}
+ ${!kitchen && !billingOnly ? ",'available',d.available" : ''}) ORDER BY i.id)
  FROM order_items i JOIN dishes d ON d.id=i.dish_id WHERE i.order_id=o.id) AS items
- FROM orders o JOIN visits v ON v.id=o.visit_id ${kitchen ? '' : 'LEFT JOIN bills b ON b.visit_id=v.id'}
+ FROM orders o JOIN visits v ON v.id=o.visit_id
+ ${bills ? 'LEFT JOIN bills b ON b.visit_id=v.id' + (receipts ? '' : " AND v.state<>'PAID'") : ''}
+ ${billingOnly ? "WHERE o.decision<>'REJECTED'" + (receipts ? '' : " AND v.state<>'PAID'") : ''}
  ORDER BY o.id DESC`);
-  return kitchen
-    ? { orders }
-    : {
-        orders,
-        dishes: await menu().findAll({
-          order: [
-            ['category', 'ASC'],
-            ['name', 'ASC'],
-          ],
-        }),
-      };
+  if (!billingOnly && access.can('newOrder')) return { orders, dishes: await dishList(access, true) };
+  return { orders };
 }

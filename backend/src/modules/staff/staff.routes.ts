@@ -1,3 +1,5 @@
+import { adminFeature, featureRoutes } from '../features/features.routes.js';
+import { accessFor } from '../features/features.service.js';
 import { Router, type Request, type Response, type RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
@@ -33,13 +35,11 @@ const attempts = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, res) => {
-    res
-      .status(429)
-      .json({
-        success: false,
-        error: { code: 'LOGIN_LIMIT', message: 'Too many attempts. Try again in 15 minutes.' },
-        requestId: res.locals.requestId,
-      });
+    res.status(429).json({
+      success: false,
+      error: { code: 'LOGIN_LIMIT', message: 'Too many attempts. Try again in 15 minutes.' },
+      requestId: res.locals.requestId,
+    });
   },
 });
 staffRouter.use(cookieParser());
@@ -87,16 +87,19 @@ staffRouter.post('/staff/auth/change-password', attempts, async (req, res) => {
   res.clearCookie(sid, cookie);
   send(res, { changed: true });
 });
-staffRouter.get('/staff/workspaces/:role', (req, res) => {
+staffRouter.use('/admin/features', featureRoutes);
+staffRouter.get('/staff/workspaces/:role', async (req, res) => {
   const workspace = auth.role.parse(req.params.role.toUpperCase());
-  auth.allowed(res.locals.staff, workspace);
-  send(res, { user: res.locals.staff, workspace });
+  const access = await accessFor(res.locals.staff, workspace, [workspace]);
+  send(res, { user: res.locals.staff, workspace, features: access.features });
 });
 staffRouter.get('/admin/restaurant', guard('ADMIN'), async (_req, res) =>
   send(res, await auth.restaurant()),
 );
-staffRouter.get('/admin/staff', guard('ADMIN'), async (_req, res) => send(res, await auth.listStaff()));
-staffRouter.post('/admin/staff', guard('ADMIN'), async (req, res) => {
+staffRouter.get('/admin/staff', adminFeature('staff'), async (_req, res) =>
+  send(res, await auth.listStaff()),
+);
+staffRouter.post('/admin/staff', adminFeature('provision'), async (req, res) => {
   const temporaryPassword = auth.temporaryPassword();
   const id = await auth.createUser(
     auth.provision.parse(req.body),
@@ -105,7 +108,7 @@ staffRouter.post('/admin/staff', guard('ADMIN'), async (req, res) => {
   );
   send(res, { id, temporaryPassword });
 });
-staffRouter.patch('/admin/staff/:id', guard('ADMIN'), async (req, res) => {
+staffRouter.patch('/admin/staff/:id', adminFeature('activate'), async (req, res) => {
   await auth.setActive(
     res.locals.staff,
     z.coerce.number().int().positive().parse(req.params.id),

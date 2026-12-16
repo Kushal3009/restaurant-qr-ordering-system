@@ -216,3 +216,122 @@ describe('order and bill transitions', () => {
     await post(admin, decide(next.id), reject);
   });
 });
+
+describe('backend feature access', () => {
+  const settings = '/admin/features';
+  type Settings = {
+    role: Role;
+    version: number;
+    features: { key: string; enabled: boolean; active: boolean }[];
+  };
+  async function read(role: Role) {
+    return ((await get(admin, settings)) as Settings[]).find((s) => s.role === role)!;
+  }
+  async function set(role: Role, feature: string, enabled: boolean) {
+    const { version } = await read(role);
+    await post(admin, settings, { role, feature, enabled, version }, 200, true);
+  }
+  async function disabled(role: Role, features: string[], run: () => Promise<void>) {
+    const initial = await read(role);
+    try {
+      for (const feature of features) await set(role, feature, false);
+      await run();
+    } finally {
+      for (const feature of features)
+        await set(role, feature, initial.features.find((f) => f.key === feature)!.enabled);
+    }
+  }
+  it('allows only admins to configure features and rejects forged or invalid roles', async () => {
+    const input = {
+      role: 'MANAGER',
+      feature: 'menu',
+      version: (await read('MANAGER')).version,
+      enabled: false,
+    };
+    await manager.get(base + settings).expect(403);
+    await post(manager, settings, input, 403, true);
+    await post(kitchen, settings, input, 403, true);
+    await post(admin, settings, { ...input, role: 'KITCHEN', enabled: true }, 400, true);
+    await post(admin, settings, { ...input, feature: 'adminBypass' }, 400, true);
+    await post(admin, settings, { ...input, version: input.version + 1 }, 409, true);
+    await manager
+      .get(base + ops + '/board')
+      .set('X-Staff-Role', 'ADMIN')
+      .expect(403);
+    await manager.get(base + '/staff/workspaces/ADMIN').expect(403);
+  });
+  it('blocks individual decisions and serving while preserving board access', async () => {
+    await disabled('MANAGER', ['accept', 'reject', 'serve', 'newOrder'], async () => {
+      await manager.get(base + ops + '/board').expect(200);
+      await post(manager, decide(1), accept, 403);
+      await post(manager, decide(1), reject, 403);
+      await post(manager, serving(1), {}, 403);
+      await post(manager, ops + '/orders', order(), 403);
+      const access = await get(manager, '/staff/workspaces/MANAGER');
+      expect(access.features).not.toContain('newOrder');
+      expect((await get(admin, '/staff/workspaces/ADMIN')).features).toContain('newOrder');
+    });
+    expect((await get(manager, '/staff/workspaces/MANAGER')).features).toContain('newOrder');
+  });
+  it('checks changed fields in a single dish update and leaves unrelated actions usable', async () => {
+    const d = await post(admin, ops + '/dishes', { ...dish, name: 'Access ' + prefix });
+    const path = ops + '/dishes/' + d.id;
+    await disabled('MANAGER', ['changePrice'], async () => {
+      await post(manager, path, { price: 100, available: false, revision: 1 }, 403, true);
+      await post(manager, ops + '/dishes', dish, 403);
+      await post(manager, path, { available: false, revision: 1 }, 200, true);
+    });
+    await disabled('MANAGER', ['availability', 'editDish'], async () => {
+      await post(manager, path, { available: true, revision: 2 }, 403, true);
+      await post(manager, path, { name: 'Changed', revision: 2 }, 403, true);
+      await post(manager, path, { price: 150, revision: 2 }, 200, true);
+    });
+    await disabled('MANAGER', ['menu'], async () => {
+      await manager.get(base + ops + '/menu').expect(403);
+      await post(manager, path, { price: 100, revision: 3 }, 403, true);
+      const board = await get(manager, ops + '/board');
+      expect(board.dishes.every((d: { available: boolean }) => d.available)).toBe(true);
+    });
+  });
+  it('redacts prices, requests and financial data in backend responses', async () => {
+    await disabled('MANAGER', ['requests', 'prices'], async () => {
+      const board = await get(manager, ops + '/board');
+      expect(board.orders.length).toBeGreaterThan(0);
+      expect(JSON.stringify(board)).not.toMatch(/"(price|note|request|method|amount|billId|paidAt)":/);
+      expect(JSON.stringify(await get(manager, ops + '/menu'))).not.toContain('"price":');
+      await manager.get(base + ops + '/billing').expect(403);
+      await post(manager, ops + '/orders', order(), 403);
+      await post(manager, ops + '/visits/1/payment', { method: 'CASH' }, 403);
+    });
+  });
+  it('prevents actions on disabled sections and retains independent settings', async () => {
+    await disabled('MANAGER', ['orders', 'finalize', 'payment', 'receipts'], async () => {
+      await manager.get(base + ops + '/board').expect(403);
+      await post(manager, decide(1), accept, 403);
+      await post(manager, ops + '/visits/1/bill', { expectedAmount: 150 }, 403);
+      await post(manager, ops + '/visits/1/payment', { method: 'CASH' }, 403);
+      const bills = await get(manager, ops + '/billing');
+      expect(bills.orders.some((o: { state: string }) => o.state === 'PAID')).toBe(false);
+      expect(JSON.stringify(bills)).not.toMatch(/"(note|request|rejection|method)":/);
+    });
+    await disabled('KITCHEN', ['prepare', 'ready', 'requests'], async () => {
+      expect(JSON.stringify(await get(kitchen, ops + '/kitchen'))).not.toMatch(
+        /"(note|request|price)":/,
+      );
+      await post(kitchen, prepare(1), { status: 'PREPARING' }, 403);
+      await post(kitchen, prepare(1), { status: 'READY' }, 403);
+    });
+    await disabled('KITCHEN', ['kitchen'], async () => {
+      await kitchen.get(base + ops + '/kitchen').expect(403);
+    });
+  });
+  it('keeps feature recovery separate from staff account management', async () => {
+    await disabled('ADMIN', ['staff'], async () => {
+      await admin.get(base + '/admin/staff').expect(403);
+      await post(admin, '/admin/staff', {}, 403);
+      await post(admin, '/admin/staff/1', {}, 403, true);
+      await admin.get(base + settings).expect(200);
+    });
+    await admin.get(base + '/admin/staff').expect(200);
+  });
+});

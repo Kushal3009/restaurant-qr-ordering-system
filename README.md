@@ -7,7 +7,14 @@ The staff application runs locally with Node.js 24, Express, TypeScript, Sequeli
 | Path | Contents |
 | --- | --- |
 | `backend/` | Express API, Sequelize database layer, authentication and restaurant operations |
-| `frontend/` | Next.js pages, components, styles and API client |
+| `backend/src/modules/features/` | Role feature catalog, access checks, admin settings and audit updates |
+| `frontend/app/` | Next.js login, account and protected workspace routes |
+| `frontend/src/features/` | Screens and forms for auth, orders, menu, billing, staff and feature access |
+| `frontend/src/components/` | Shared navigation, page layout, toolbars and dialogs |
+| `frontend/src/context/` | Current role, allowed features and common workspace actions |
+| `frontend/src/hooks/` | Workspace polling, activity tracking and refresh handling |
+| `frontend/src/services/` | Session lookups and API calls with CSRF protection |
+| `frontend/src/utils/`, `types/`, `styles/` | Formatting, order rules, navigation, TypeScript types and styles |
 | `test/backend/` | Vitest and Supertest checks for the API and database |
 | `test/e2e/staff.spec.ts` | Playwright test covering staff sign-in, ordering, kitchen preparation and billing |
 
@@ -73,6 +80,19 @@ npm run staff:reset -- cook@example.test
 ```
 
 The commands print the new temporary password once. Keep it private. Password changes, administrative resets and disabling an account revoke existing sessions. A disabled account must be enabled separately.
+
+## Control feature access
+
+Sign in as an admin and open [Access](http://localhost:3005/staff/admin/access). Select Admin, Manager or Kitchen and switch a feature on or off. Settings apply to every account using that role. Existing access is enabled on first migration. An admin can always reopen Access. Signing in, changing a password and signing out remain available.
+
+- To allow managers to read prices but prevent them from changing them, keep **View prices and totals** on and turn **Change prices** off. This also pauses **Add dishes**, which requires setting an initial price.
+- Turning off **View prices and totals** removes prices from management responses and disables billing for that role. Turning off **Menu management** leaves only the available dish list needed to create orders if that separate action is on.
+- Turning off **Guest requests and dish notes** removes instructions from that role's tickets. Leave this enabled for staff who need preparation instructions.
+- Turning off a parent section temporarily disables dependent actions. Restoring it preserves their individual settings. The kitchen role cannot gain billing or management permissions through these switches.
+
+The API checks the signed-in user's assigned roles and current settings on each new request. The visible workspace refreshes every five seconds and on focus. The browser clears affected open dialogs when permissions change. Staff with multiple roles can switch among their assigned workspaces.
+
+`GET /api/v1/staff/workspaces/:role` returns the effective feature list. The admin-only `GET /api/v1/admin/features` returns each role's settings, version and dependencies. `PATCH /api/v1/admin/features` accepts `role`, `feature`, `enabled` and `version`. Changes are stored in PostgreSQL and audited. A stale update returns HTTP 409. A disabled operation returns HTTP 403.
 
 ## Checks and troubleshooting
 

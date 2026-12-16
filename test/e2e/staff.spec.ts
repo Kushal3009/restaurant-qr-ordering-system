@@ -57,6 +57,23 @@ test('staff approve, cook, serve and settle a table with real permissions', asyn
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   const manager = await signIn('manager', 390);
   await expect(button(manager, 'Staff')).toHaveCount(0);
+  // Change settings as an admin while the manager's workspace stays signed in.
+  await button(admin, 'Access').click();
+  await button(admin, 'Manager').click();
+  const creation = admin.getByRole('switch', { name: 'Create orders' });
+  await expect(creation).toBeChecked();
+  try {
+    await creation.click();
+    await expect(creation).not.toBeChecked();
+    await expect(button(manager, 'New order')).toHaveCount(0);
+    await expect(button(manager, 'Menu')).toBeVisible();
+    await admin.reload();
+    await expect(creation).not.toBeChecked();
+  } finally {
+    if (!(await creation.isChecked())) await creation.click();
+    await expect(creation).toBeChecked();
+  }
+  await button(manager, 'Refresh orders').click();
   await button(manager, 'New order').click();
   await manager.getByLabel('Table number').fill(table);
   await manager.getByLabel('Find a dish').fill(dish);
