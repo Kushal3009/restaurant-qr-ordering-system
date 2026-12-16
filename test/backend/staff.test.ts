@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
-import { createApp } from './app.js';
-import { env } from './config/env.js';
-import { closeDatabase, migrate, query } from './lib/database.js';
-import { createUser, temporaryPassword, type Role } from './modules/staff/staff.service.js';
+import { createApp } from '../../backend/src/app.js';
+import { env } from '../../backend/src/config/env.js';
+import { closeDatabase, migrate, query } from '../../backend/src/lib/database.js';
+import {
+  createUser,
+  temporaryPassword,
+  type Role,
+} from '../../backend/src/modules/staff/staff.service.js';
 
 const app = createApp();
 const origin = env.APP_ORIGIN,

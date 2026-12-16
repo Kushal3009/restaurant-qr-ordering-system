@@ -100,23 +100,24 @@ Keep the physical folder name `E-commerce`; use `restaurant-ordering` for npm pa
 
 | Planned path | Responsibility |
 | --- | --- |
-| `apps/web/` | Next.js application, route layouts, UI components, frontend API client |
-| `apps/api/` | Express application, controllers, service functions, middleware, database configuration |
-| `apps/api/src/modules/auth/` | Staff authentication controllers, services, validation and routes |
-| `apps/api/src/modules/restaurant/` | Sanitized restaurant context and the protected foundation read |
-| `apps/api/src/modules/staff/` | Staff lookup/provisioning/password services used by auth and tooling |
-| `apps/api/src/middleware/` | Request context, authentication, authorization, validation and error middleware |
-| `apps/api/src/config/` | Validated environment and server configuration |
-| `apps/api/src/lib/` | Database client, structured logger and focused shared backend utilities |
-| `apps/api/src/db/` | Versioned schema migrations executed by Sequelize |
-| `apps/api/scripts/` | Base seeding, secure admin bootstrap, staff setup/reset tools |
+| `frontend/` | Next.js application, route layouts, UI components, frontend API client |
+| `backend/` | Express application, controllers, service functions, middleware, database configuration |
+| `backend/src/modules/auth/` | Staff authentication controllers, services, validation and routes |
+| `backend/src/modules/restaurant/` | Sanitized restaurant context and the protected foundation read |
+| `backend/src/modules/staff/` | Staff lookup/provisioning/password services used by auth and tooling |
+| `backend/src/middleware/` | Request context, authentication, authorization, validation and error middleware |
+| `backend/src/config/` | Validated environment and server configuration |
+| `backend/src/lib/` | Database client, structured logger and focused shared backend utilities |
+| `backend/src/db/` | Versioned schema migrations executed by Sequelize |
+| `backend/scripts/` | Base seeding, secure admin bootstrap, staff setup/reset tools |
 | `packages/contracts/` | Safe shared DTOs, validation contracts, permission identifiers and error codes |
 | `packages/config/` | Shared TypeScript/lint/format configuration where genuinely reused |
-| `tests/e2e/` | Browser authentication and authorization checks |
+| `test/backend/` | API, database and permission checks |
+| `test/e2e/` | Browser checks from staff login through settlement |
 | `scripts/verify.sh` | Local verification commands using Node/npm and a protected isolated test database |
 | `docs/` | Master/phase plans, decisions, wireframes, API contract and setup evidence |
 | Docker/Compose files | Explicitly deferred until the locally developed application is tested and ready to package |
-| `.env.example` | Documented variable names and safe examples only |
+| `backend/.env.example` | Documented variable names and safe examples only |
 | `package.json`, `package-lock.json` | Workspace definitions, commands and exact dependency graph |
 | `README.md` | How to set up, start, verify and troubleshoot the foundation |
 

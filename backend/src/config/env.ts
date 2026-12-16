@@ -1,8 +1,8 @@
 import { config as loadDotEnv } from 'dotenv';
 import { z } from 'zod';
 
-loadDotEnv({ path: 'apps/api/.env', quiet: true });
-loadDotEnv({ path: '.env', quiet: true });
+// Resolve the same backend configuration from src/, dist/ and the test workspace.
+loadDotEnv({ path: new URL('../../.env', import.meta.url), quiet: true });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

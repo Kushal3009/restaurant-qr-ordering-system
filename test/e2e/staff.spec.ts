@@ -1,6 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { randomUUID, randomInt } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const staffCli = fileURLToPath(new URL('../../backend/dist/db/cli.js', import.meta.url));
 
 test('staff approve, cook, serve and settle a table with real permissions', async ({ browser }) => {
   const errors: string[] = [];
@@ -13,10 +16,11 @@ test('staff approve, cook, serve and settle a table with real permissions', asyn
     const email = role + '-' + run + '@example.test';
     const result = execFileSync(
       process.execPath,
-      ['apps/api/dist/db/cli.js', 'staff:create', email, role.toUpperCase(), 'Test ' + role],
+      [staffCli, 'staff:create', email, role.toUpperCase(), 'Test ' + role],
       { env: { ...process.env, NODE_ENV: 'test' }, encoding: 'utf8' },
     );
-    const secret = result.split('shown once): ')[1].trim();
+    const secret = result.split('shown once): ')[1]?.trim();
+    if (!secret) throw new Error('Staff setup did not return a temporary password.');
     const replacement = randomUUID();
     async function login(password: string) {
       await page.locator('input[name=email]').fill(email);

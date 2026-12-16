@@ -2,6 +2,17 @@
 
 The staff application runs locally with Node.js 24, Express, TypeScript, Sequelize 6, PostgreSQL and Next.js. It serves one restaurant. Saffron Kitchen is the demonstration name. Staff currently enter orders on behalf of diners. Customer QR ordering and a payment provider are future work.
 
+## Project folders
+
+| Path | Contents |
+| --- | --- |
+| `backend/` | Express API, Sequelize database layer, authentication and restaurant operations |
+| `frontend/` | Next.js pages, components, styles and API client |
+| `test/backend/` | Vitest and Supertest checks for the API and database |
+| `test/e2e/staff.spec.ts` | Playwright test covering staff sign-in, ordering, kitchen preparation and billing |
+
+The repository root manages all three npm workspaces. Run the commands below from that folder.
+
 ## Start on Ubuntu
 
 Use Node 24 from `.nvmrc`, npm, OpenSSL, and a local PostgreSQL installation with the server and client tools. PostgreSQL 18 is the tested version. Run the following in the project root as your regular user.
@@ -14,7 +25,7 @@ npm run db:up
 npm run db:migrate
 ```
 
-`db:up` creates a separate PostgreSQL cluster under `~/.local/share/restaurant-qr` on loopback port 56405. It generates separate credentials for the application and test databases and adds missing connection strings to the ignored `apps/api/.env`. It preserves existing values. Use the example file as a reference only. If `pg_config` finds the wrong PostgreSQL version, set `PG_BIN=/usr/lib/postgresql/18/bin` for the command.
+`db:up` creates a separate PostgreSQL cluster under `~/.local/share/restaurant-qr` on loopback port 56405. It generates separate credentials for the application and test databases and adds missing connection strings to the ignored `backend/.env`. It preserves existing values. Use the example file as a reference only. If `pg_config` finds the wrong PostgreSQL version, set `PG_BIN=/usr/lib/postgresql/18/bin` for the command.
 
 For a new, empty local restaurant, choose either sample data or a single admin.
 
@@ -71,6 +82,8 @@ npm test
 npm run build
 npm run test:e2e
 ```
+
+Use `npm test` for API checks. Run `npm run test:all` to run the API tests, build both applications and run the browser test.
 
 Run browser checks with ports 3005 and 4105 free. Playwright uses the installed Google Chrome on Ubuntu or a Chromium installed via `npx playwright install chromium`. Set `BROWSER_PATH` to select another installed Chromium executable. Tests create records in `restaurant_ordering_test` only and do not truncate tables.
 

@@ -39,7 +39,7 @@ for suffix in '' _test; do
   fi
   key=DATABASE_URL
   if [[ -n "$suffix" ]]; then key=TEST_DATABASE_URL; fi
-  config=apps/api/.env
+  config=backend/.env
   touch "$config"
   chmod 600 "$config"
   if ! grep -qE "^[[:space:]]*(export +)?$key=" "$config"; then
