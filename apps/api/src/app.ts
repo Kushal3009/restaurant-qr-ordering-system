@@ -1,3 +1,4 @@
+import { staffRouter } from './modules/staff/staff.routes.js';
 import express from 'express';
 import helmet from 'helmet';
 import { z } from 'zod';
@@ -39,6 +40,7 @@ export function createApp() {
     });
   });
 
+  app.use('/api/v1', staffRouter);
   app.use(notFound);
   app.use(errorHandler);
 

@@ -7,9 +7,9 @@
 
 ## 1. Product goal
 
-Build a restaurant web application in which a customer scans a QR code at their table, reads the menu and dish details, submits an order, and follows its progress. The manager approves or rejects the submitted order. Only approved items enter the kitchen preparation queue. Staff serve the food, finalize the table's bill, and collect payment either online or at the counter. The admin maintains dishes, prices, availability, tables, staff, and settings.
+Build a restaurant web application in which a customer scans a QR code at their table, reads the menu and dish details, submits an order, and follows its progress. An admin or manager approves or rejects the submitted order. Only approved items enter the kitchen preparation queue. Staff serve the food, finalize the table's bill, and collect payment either online or at the counter. The admin maintains dishes, prices, availability, tables, staff, and settings.
 
-The primary acceptance rule is: **No food enters the actionable kitchen queue before manager approval.**
+The primary acceptance rule is: **No food enters the actionable kitchen queue before an admin or manager approves the order.**
 
 This plan describes proposed behavior and schema, rather than existing functionality. Technical references support the platform-specific points; product choices, estimates, and acceptance targets are recommendations for this application.
 
@@ -41,16 +41,16 @@ Support for both payment methods means the customer may choose either method for
 | Capability | Customer | Manager | Kitchen | Admin |
 | --- | --- | --- | --- | --- |
 | View public menu and dish details | Yes | Yes | Yes | Yes |
-| Submit a guest order | Own active dining session | Can assist through an audited staff flow | No | Only with operational permission |
-| View customer orders | Own submissions | Restaurant orders | Approved work only | Authorized restaurant history |
-| Approve/reject orders | No | Yes | No | If assigned manager permission |
+| Submit a guest order | Own active dining session | Can assist through an audited staff flow | No | Yes |
+| View customer orders | Own submissions | Restaurant orders | All orders without prices | Authorized restaurant history |
+| Approve/reject orders | No | Yes | No | Yes |
 | Start preparation / mark ready | No | If assigned kitchen permission | Yes | If assigned kitchen permission |
-| Mark food served | No | Yes | No by default | If assigned manager permission |
+| Mark food served | No | Yes | No by default | Yes |
 | Request cancellation or assistance | Own orders | Yes | Report preparation issues | Yes |
-| Finalize bills / record counter payment | No | Yes | No | If assigned settlement permission |
+| Finalize bills / record counter payment | No | Yes | No | Yes |
 | Pay online | Authorized payer for the finalized bill | Monitor payment | No | Monitor payment |
-| Edit dishes, prices, and categories | No | No by default | No | Yes |
-| Set item availability | No | Optional explicit permission | Report shortage | Yes |
+| Edit dishes, prices, and categories | No | Yes | No | Yes |
+| Set item availability | No | Yes | Report shortage | Yes |
 | Manage staff and permissions | No | No | No | Yes |
 | View financial reports / issue refunds | No | Limited, if granted | No | Yes |
 
@@ -298,7 +298,7 @@ Test mode must be available before merchant live credentials. Store secrets only
 | Styling | Tailwind CSS and accessible UI primitives | Responsive menu and operational dashboards |
 | Backend | Node.js, Express, TypeScript | Central business services and REST API |
 | Database | PostgreSQL | Relational orders, permissions, bills, and transactions |
-| Data access | Prisma, with controlled SQL where needed | Schema management and typed data access |
+| Data access | Sequelize 6, with parameterized SQL where needed | Schema management and typed data access |
 | Live updates | Socket.IO | Prompt queue, status, and availability notifications |
 | Validation | Shared schemas such as Zod | Consistent request and form validation |
 | Payments | One provider service, initially Razorpay | Online checkout, verification, reconciliation |
@@ -406,7 +406,7 @@ Atomically check the manager permission, expected pending state/version, dining-
 
 ### Locking and outside calls
 
-Use consistent lock ordering, short transaction timeouts, and bounded retries for retryable database conflicts. PostgreSQL documents row locking for coordinating conflicting updates; Prisma documents atomic groups of writes. See [PostgreSQL explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html) and [Prisma transactions](https://www.prisma.io/docs/orm/fundamentals/transactions). Do not hold database transactions open during payment-provider calls.
+Use consistent lock ordering, short transaction timeouts, and bounded retries for retryable database conflicts. PostgreSQL documents row locking for coordinating conflicting updates; Sequelize documents managed transactions. See [PostgreSQL explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html) and [Sequelize transactions](https://sequelize.org/docs/v6/other-topics/transactions/). Do not hold database transactions open during payment-provider calls.
 
 ### Live updates
 
@@ -555,7 +555,7 @@ The next demonstration should be an actual vertical flow from a scanned table QR
 
 1. [Next.js App Router](https://nextjs.org/docs/app) and [TypeScript configuration](https://nextjs.org/docs/app/api-reference/config/typescript).
 2. [PostgreSQL explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html).
-3. [Prisma transactions](https://www.prisma.io/docs/orm/fundamentals/transactions).
+3. [Sequelize transactions](https://sequelize.org/docs/v6/other-topics/transactions/).
 4. [Socket.IO delivery guarantees](https://socket.io/docs/v4/delivery-guarantees/) and [connection state recovery](https://socket.io/docs/v4/connection-state-recovery/).
 5. [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 6. [Express production security guidance](https://expressjs.com/en/advanced/best-practice-security.html).

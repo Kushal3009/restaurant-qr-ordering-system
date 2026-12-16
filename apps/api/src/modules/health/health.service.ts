@@ -8,7 +8,7 @@ export async function checkReadiness(): Promise<boolean> {
     logger.debug('Database readiness passed');
     return true;
   } catch (error) {
-    logger.warn({ reason: error instanceof Error ? error.message : 'unknown' }, 'Database not ready');
+    logger.warn({ reason: error instanceof Error ? error.name : 'unknown' }, 'Database not ready');
     return false;
   }
 }

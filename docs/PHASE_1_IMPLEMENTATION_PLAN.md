@@ -6,6 +6,8 @@
 **Parent specification:** `docs/RESTAURANT_ORDERING_IMPLEMENTATION_PLAN.md`  
 **Status:** Revised implementation plan — local native development first; Docker is deferred until after the application works and passes local tests. Planning documents are complete; application implementation and its acceptance tests are upcoming.
 
+> Current implementation and local commands are documented in the [README](../README.md). This plan also lists proposed work beyond the current staff release.
+
 ## 1. Phase 1 outcome
 
 Deliver a reproducible local application foundation: a Next.js website, an Express API, an isolated PostgreSQL database, initial migrations, real staff authentication, server-enforced role permissions, protected staff layouts, useful errors, structured logs, and documented development commands.
@@ -71,7 +73,7 @@ Keep these labelled as proposed defaults rather than rewriting them as separatel
 
 ### Technical decisions to establish
 
-Use a single repository, locally installed Node.js/npm, npm workspaces, one lockfile, TypeScript, a Next.js frontend, an Express backend, a locally accessible PostgreSQL database, and Prisma. Keep business logic and database access in backend service functions. Use server-side staff sessions and a same-origin browser API path. Select exact supported dependency versions and test tooling before generating the application. Dockerization is a separate post-development milestone.
+Use a single repository, locally installed Node.js/npm, npm workspaces, one lockfile, TypeScript, a Next.js frontend, an Express backend, a locally accessible PostgreSQL database, and Sequelize 6. Keep business logic and database access in backend service functions. Use server-side staff sessions and a same-origin browser API path. Select exact supported dependency versions and test tooling before generating the application. Dockerization is a separate post-development milestone.
 
 Record decisions and their rationale in `docs/architecture-decisions.md`, including the circumstances under which they should be revisited.
 
@@ -106,7 +108,7 @@ Keep the physical folder name `E-commerce`; use `restaurant-ordering` for npm pa
 | `apps/api/src/middleware/` | Request context, authentication, authorization, validation and error middleware |
 | `apps/api/src/config/` | Validated environment and server configuration |
 | `apps/api/src/lib/` | Database client, structured logger and focused shared backend utilities |
-| `apps/api/prisma/` | Version-appropriate Prisma schema and checked-in migrations |
+| `apps/api/src/db/` | Versioned schema migrations executed by Sequelize |
 | `apps/api/scripts/` | Base seeding, secure admin bootstrap, staff setup/reset tools |
 | `packages/contracts/` | Safe shared DTOs, validation contracts, permission identifiers and error codes |
 | `packages/config/` | Shared TypeScript/lint/format configuration where genuinely reused |
@@ -134,13 +136,13 @@ During implementation, initialize a local Git repository and establish a working
 | Styling | Tailwind and a small accessible component foundation | Install only what the initial layouts use |
 | Backend | Express 5 and TypeScript | ESM configuration consistent across build and runtime |
 | Database | Existing local PostgreSQL service if suitable, otherwise a separate local PostgreSQL installation | Use dedicated development/test databases and restricted roles; never reuse an unrelated project's database |
-| ORM | Maintained Prisma 7 line as the initial target | Pin CLI/client/adapter versions consistently; verify support at setup |
+| ORM | Sequelize 6 with pg | Use models and parameterized SQL within managed transactions |
 | Validation | Zod or equivalent shared schema validator | Use one request-validation convention |
 | Logging | Pino with readable development formatting | Structured JSON for non-development environments |
 | Password hashing | Argon2id implementation | Benchmark appropriate settings in the selected runtime |
 | Tests | Vitest or equivalent, HTTP integration tooling, Playwright | Choose one service-test runner and avoid duplicate frameworks |
 
-Node's official release table identifies the supported LTS lines; Prisma's version-specific requirements and the Next.js installation guide should be checked together. The Prisma documentation currently identifies ORM 8 as a release candidate, so do not accidentally move the project to an unreviewed major through an unpinned scaffolder. References: [Node releases](https://nodejs.org/en/about/previous-releases), [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Prisma 7 requirements](https://www.prisma.io/docs/orm/v7/reference/system-requirements), and [Prisma release status](https://www.prisma.io/docs/orm/release-status).
+Use the project lockfile and Node version specified in the repository. See the [local setup instructions](../README.md) for verified startup and test commands.
 
 Exact patch versions are an implementation preflight decision, not versions already installed in the E-commerce folder.
 
@@ -152,7 +154,7 @@ Develop and run everything directly on the PC first. Install a maintained Node.j
 | --- | --- | --- |
 | Web | `http://localhost:3005` | Next.js development process |
 | API | `http://localhost:4105` | Express development process |
-| Database | Existing PostgreSQL listener at `127.0.0.1:5432` or a deliberately configured alternative | API uses a project-specific DB user and database; verify listener details first |
+| Database | Project-only PostgreSQL listener at `127.0.0.1:56405` | API uses a project-specific DB user and database; verify listener details first |
 
 The browser calls relative paths such as `/api/v1/staff/auth/me` through the website origin. The Next.js development proxy forwards those calls to `http://localhost:4105` using server-only configuration.
 
@@ -260,13 +262,13 @@ Document that a simple single-instance login limiter loses counters on process r
 
 | Role | Initial workspace permission | Later responsibilities already reflected in the contract |
 | --- | --- | --- |
-| `ADMIN` | Admin workspace and protected restaurant configuration read | Menu/table/staff settings and permitted reports/refunds |
-| `MANAGER` | Manager workspace | Order review, visits, serving, bills and permitted counter settlement |
-| `KITCHEN` | Kitchen workspace | Approved preparation work and issue acknowledgement |
+| `ADMIN` | Manager operations, staff administration and protected restaurant configuration read | Menu/table/staff settings and permitted reports/refunds |
+| `MANAGER` | Menu, order and counter operations | Order review, visits, serving, bills and permitted counter settlement |
+| `KITCHEN` | All tickets without financial fields | Approved preparation work and issue acknowledgement |
 
 The role permission map is the backend source of truth. Navigation uses the safe permissions returned by the backend, but hiding a link is never the security check.
 
-`ADMIN` is not an unconditional bypass of all operational permissions. An owner who needs manager operations receives `MANAGER` explicitly as an additional role. Tests must include both single-role and multi-role identities.
+Admins and managers both review orders, change dish prices and availability, mark food served and settle bills. Only admins manage accounts. Staff need the kitchen role to prepare food. Kitchen staff can see all orders without prices and act only on approved dishes. Tests must include both single-role and multi-role identities.
 
 Use real protected resources to demonstrate authorization, such as the admin restaurant-configuration read. For manager/kitchen shells, use a guarded workspace-context endpoint returning safe identity/configuration/capability information, without inventing live order data. The same backend permission policy must govern direct endpoint access and page loaders.
 
@@ -566,7 +568,7 @@ After this gate, Phase 2 implements real admin menu/category/dish/availability m
 1. [Node.js release support](https://nodejs.org/en/about/previous-releases).
 2. [Next.js installation and requirements](https://nextjs.org/docs/app/getting-started/installation).
 3. [Express 5 requirements](https://expressjs.com/en/guide/migrating-5.html).
-4. [Prisma 7 system requirements](https://www.prisma.io/docs/orm/v7/reference/system-requirements) and [release status](https://www.prisma.io/docs/orm/release-status).
+4. [Sequelize transactions](https://sequelize.org/docs/v6/other-topics/transactions/).
 5. [PostgreSQL role and database management](https://www.postgresql.org/docs/current/user-manag.html).
 6. [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 7. [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).

@@ -8,7 +8,11 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "node --import tsx src/db/cli.ts db:migrate",
+    "staff:create": "node --import tsx src/db/cli.ts staff:create",
+    "staff:reset": "node --import tsx src/db/cli.ts staff:reset",
+    "demo:seed": "node --import tsx src/db/cli.ts demo:seed"
   },
   "dependencies": {
     "dotenv": "^17.2.3",
@@ -16,7 +20,12 @@
     "helmet": "^8.1.0",
     "pg": "^8.16.3",
     "pino": "^10.1.0",
-    "zod": "^4.1.13"
+    "zod": "^4.1.13",
+    "sequelize": "6.37.8",
+    "pg-hstore": "2.3.4",
+    "argon2": "0.45.3",
+    "cookie-parser": "1.4.7",
+    "express-rate-limit": "8.7.6"
   },
   "devDependencies": {
     "@types/express": "^5.0.5",
@@ -27,7 +36,8 @@
     "supertest": "^7.1.4",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "@types/cookie-parser": "1.4.10"
   },
   "engines": {
     "node": ">=24 <25"

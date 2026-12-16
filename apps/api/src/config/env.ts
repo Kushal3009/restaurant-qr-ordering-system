@@ -10,6 +10,9 @@ const envSchema = z.object({
   APP_ORIGIN: z.url().default('http://localhost:3005'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().min(1).optional(),
+  TEST_DATABASE_URL: z.string().min(1).optional(),
+  SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(60),
+  SESSION_HOURS: z.coerce.number().int().positive().max(168).default(12),
 });
 
 const result = envSchema.safeParse(process.env);
