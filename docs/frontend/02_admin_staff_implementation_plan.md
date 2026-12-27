@@ -4,7 +4,19 @@
 
 Define which screens restaurant staff and admins need, what each role can see and do, and how those screens use the backend API. This document lets us review those workflows before building the interface.
 
-This draft follows the roles and permissions proposed in the [backend implementation plan](../backend/02_admin_staff_implementation_plan.md).
+The first account and access frontend is implemented in `frontend/`, following the roles and permissions in the [backend implementation plan](../backend/02_admin_staff_implementation_plan.md). See the [frontend guide](../../frontend/README.md) for setup, routes, API integration, and verification.
+
+## Implemented interface
+
+- A restaurant-focused green and cream workspace with responsive navigation and text-labeled actions.
+- Staff sign-in, setup and recovery, personal details, password changes, and sign-out.
+- An admin overview using actual staff totals and recently added accounts.
+- Staff search, status filters, pagination, account creation, editing, multiple roles, deactivation/reactivation, and private setup/recovery links.
+- Editable Manager and Kitchen permissions with grouped actions, drafts, explicit saving, and read-only Admin access.
+- Role-aware navigation, direct-link access feedback, session expiry handling, connection errors, and loading/empty states.
+- Profile and permission drafts retained when switching workspace pages. Mobile team cards keep account status and Manage actions visible without horizontal scrolling.
+
+Operational modules (orders, kitchen preparation, menu, guest requests, and billing) remain future work. Staff see their assigned workspace areas marked as coming later.
 
 ## Screens
 
