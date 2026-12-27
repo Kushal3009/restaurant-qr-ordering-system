@@ -15,13 +15,12 @@ This draft follows the roles and permissions proposed in the [backend implementa
 | Profile | Signed-in staff and admins | View their account, change their password, and sign out |
 | Staff accounts | Admin | View, create, activate, and deactivate accounts, assign roles, and start account recovery |
 | Role permissions | Admin | Review and update manager and kitchen permissions if approved for the first release |
-| Audit history | Admin | Review who changed staff accounts or permissions and when |
 
 ## Implementation order
 
 1. Build sign-in, account setup, recovery, and profile screens against the backend auth API.
 2. Use effective permissions from the API to show applicable navigation and actions. Handle expired sessions and denied access, including direct links.
-3. Build admin screens for staff accounts, role permissions, and audit history. Show loading, empty, validation, and error states.
+3. Build admin screens for staff accounts and role permissions. Show loading, empty, validation, and error states.
 4. Verify that each role sees the expected navigation and that account or permission changes are reflected after refreshing session data.
 
 Manager and kitchen workflows for orders, menu, requests, and billing will be added alongside their operational modules.

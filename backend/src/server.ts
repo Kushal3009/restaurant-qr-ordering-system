@@ -1,40 +1,19 @@
-import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { logger } from './logger/logger.ts';
-import { logRequest } from './logger/request-logger.ts';
+import { createApp } from './app.ts';
+import { createDatabase } from './config/database.ts';
 
 const port = Number(process.env.PORT ?? 3000);
 
-const server = createServer((request, response) => {
-  const path = request.url?.split('?', 1)[0];
-  const correlationId = randomUUID();
-  let errorMessage: string | undefined;
-
-  response.setHeader('X-Correlation-ID', correlationId);
-  response.setHeader('Content-Type', 'application/json; charset=utf-8');
-  response.once('finish', () => {
-    logRequest(`${request.method} ${path ?? '/'}`, response.statusCode, correlationId, errorMessage);
-  });
-
-  if (request.method === 'GET' && path === '/') {
-    response.end(JSON.stringify({ message: 'Restaurant QR Ordering API' }));
-    return;
-  }
-
-  if (request.method === 'GET' && path === '/health') {
-    response.end(JSON.stringify({ status: 'ok' }));
-    return;
-  }
-
-  response.statusCode = 404;
-  errorMessage = 'Not found';
-  response.end(JSON.stringify({ error: errorMessage }));
-});
+const database = createDatabase();
+await database.sequelize.authenticate();
+const server = createServer(createApp(database));
 
 server.on('error', (error) => {
   logger.error(`HTTP server error: ${error.message}`);
   process.exitCode = 1;
+  void database.sequelize.close();
 });
 
 server.listen(port, () => {
@@ -66,3 +45,12 @@ server.listen(port, () => {
     logger.warn('No non-loopback IPv4 address found. Use the localhost URL on this PC.');
   }
 });
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    server.close(() => {
+      void database.sequelize.close().catch(() => { process.exitCode = 1; });
+    });
+    setTimeout(() => { server.closeAllConnections(); }, 10_000).unref();
+  });
+}
