@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { createApp } from "../../backend/src/app.ts";
 import { createDatabase } from "../../backend/src/config/database.ts";
 import { migrateStaffDatabase } from "../../backend/src/modules/staff/database/migrate.ts";
+import { migrateMenuDatabase } from "../../backend/src/modules/menu/database/migrate.ts";
 import { createStaffService } from "../../backend/src/modules/staff/services/staff.service.ts";
 
 const execute = promisify(execFile);
@@ -69,6 +70,7 @@ try {
     `postgresql://ui_test@localhost/postgres?host=${directory}`,
   );
   await migrateStaffDatabase(database);
+  await migrateMenuDatabase(database);
   const config = {
     sessionSeconds: 3600,
     setupSeconds: 3600,
@@ -94,7 +96,9 @@ try {
     if (index <= 7)
       await service.completeSetup(member.access.token, "Restaurant-test-123!");
   }
-  server = createApp(database, config).listen(3310, "127.0.0.1");
+  server = createApp(database, config, {
+    menuUploadDir: join(directory, "uploads"),
+  }).listen(3310, "127.0.0.1");
 } catch (error) {
   console.error(error);
   await stop();

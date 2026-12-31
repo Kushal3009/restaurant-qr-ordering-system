@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  Utensils,
   X,
 } from "lucide-react";
 import {
@@ -33,6 +34,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RolesPage } from "./pages/RolesPage";
 import { TeamPage } from "./pages/TeamPage";
+import { MenuSettingsPage } from "./pages/MenuSettingsPage";
 
 function Workspace() {
   const { staff, loading, connectionError, refresh, signOut } = useAuth();
@@ -111,13 +113,14 @@ function Workspace() {
   const allowed =
     path === "/" ||
     path === "/profile" ||
-    (isAdmin && ["/team", "/roles"].includes(path));
+    (isAdmin && ["/team", "/roles", "/menu-settings"].includes(path));
   const nav = [
     { to: "/", label: "Overview", icon: LayoutDashboard },
     ...(isAdmin
       ? [
           { to: "/team", label: "Team members", icon: Users },
           { to: "/roles", label: "Roles & access", icon: ShieldCheck },
+          { to: "/menu-settings", label: "Menu settings", icon: Utensils },
         ]
       : []),
     { to: "/profile", label: "My profile", icon: UserRound },
@@ -280,6 +283,9 @@ function Workspace() {
                   <div hidden={path !== "/roles"}>
                     <RolesPage active={path === "/roles"} />
                   </div>
+                  <div hidden={path !== "/menu-settings"}>
+                    <MenuSettingsPage active={path === "/menu-settings"} />
+                  </div>
                 </>
               )}
               <div hidden={path !== "/profile"}>
@@ -290,12 +296,12 @@ function Workspace() {
             <section className="not-found">
               <ShieldCheck size={40} />
               <h1>
-                {["/team", "/roles"].includes(path)
+                {["/team", "/roles", "/menu-settings"].includes(path)
                   ? "This space is for admins."
                   : "That page isn’t here."}
               </h1>
               <p>
-                {["/team", "/roles"].includes(path)
+                {["/team", "/roles", "/menu-settings"].includes(path)
                   ? "Your admin manages team accounts and permissions. Your own workspace is ready below."
                   : "Head back to your overview to find what you need."}
               </p>
@@ -346,6 +352,12 @@ function Workspace() {
                   Open a person’s details to edit their roles or disable their
                   account. Use Roles & access to change permissions for an
                   entire role.
+                </p>
+                <h3>Preparing your menu</h3>
+                <p>
+                  Open Menu settings to prepare categories, dishes, prices, and
+                  availability. Save draft keeps this account’s draft in this
+                  browser. It does not publish a live menu.
                 </p>
               </>
             )}

@@ -15,8 +15,9 @@ The first account and access frontend is implemented in `frontend/`, following t
 - Editable Manager and Kitchen permissions with grouped actions, drafts, explicit saving, and read-only Admin access.
 - Role-aware navigation, direct-link access feedback, session expiry handling, connection errors, and loading/empty states.
 - Profile and permission drafts retained when switching workspace pages. Mobile team cards keep account status and Manage actions visible without horizontal scrolling.
+- Admin Menu settings loads ten categories and twenty sample dishes from PostgreSQL, with category filter buttons, INR prices, food preferences, and availability. Existing browser edits are preserved. Save draft stores edits for the current account in this browser; database menu editing and publishing remain future work. Sample prices require review before real service.
 
-Operational modules (orders, kitchen preparation, menu, guest requests, and billing) remain future work. Staff see their assigned workspace areas marked as coming later.
+Operational modules (orders, kitchen preparation, live menu publishing, guest requests, and billing) remain future work. Staff see their assigned workspace areas marked as coming later.
 
 ## Screens
 

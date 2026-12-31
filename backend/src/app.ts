@@ -11,8 +11,9 @@ import { StaffError } from './modules/staff/staff.types.ts';
 import type { StaffDatabase } from './modules/staff/staff.types.ts';
 import { createStaffRouter } from './modules/staff/routes/staff.routes.ts';
 import { createStaffService } from './modules/staff/services/staff.service.ts';
+import { createMenuRouter } from './modules/menu/menu.routes.ts';
 
-export function createApp(database: StaffDatabase, config: StaffConfig = readStaffConfig()) {
+export function createApp(database: StaffDatabase, config: StaffConfig = readStaffConfig(), options: { menuUploadDir?: string } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((request, response, next) => {
@@ -37,10 +38,16 @@ export function createApp(database: StaffDatabase, config: StaffConfig = readSta
       response.status(503).json({ status: 'unavailable' });
     }
   });
-  app.use('/api', createStaffRouter(createStaffService(database, config)));
+  const staffService = createStaffService(database, config);
+  const menu = createMenuRouter(database, staffService, options.menuUploadDir);
+  app.locals.cleanupMenuImages = menu.cleanup;
+  app.use('/api/admin/menu', menu.router);
+  app.use('/api/media/menu', menu.mediaRouter);
+  app.use('/api', createStaffRouter(staffService));
   app.use((_request, _response) => { throw new StaffError(404, 'Not found'); });
 
   const handleError: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
+    if (response.headersSent) { _next(error); return; }
     let status = 500;
     let message = 'An unexpected error occurred.';
     let details: { field: string; message: string }[] | undefined;

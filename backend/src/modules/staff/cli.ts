@@ -5,6 +5,7 @@ import { StaffError } from './staff.types.ts';
 import { createStaffService } from './services/staff.service.ts';
 import { bootstrapSchema } from './validation/staff.validation.ts';
 import { ZodError } from 'zod';
+import { migrateMenuDatabase } from '../menu/database/migrate.ts';
 
 let database: ReturnType<typeof createDatabase> | undefined;
 try {
@@ -12,7 +13,8 @@ try {
   const [command, email, displayName] = process.argv.slice(2);
   if (command === 'migrate') {
     await migrateStaffDatabase(database);
-    console.info('Staff database migration is complete.');
+    await migrateMenuDatabase(database);
+    console.info('Staff and menu database migrations are complete.');
   } else if (command === 'bootstrap' || command === 'reissue-bootstrap') {
     const service = createStaffService(database, readStaffConfig());
     const result = command === 'bootstrap'

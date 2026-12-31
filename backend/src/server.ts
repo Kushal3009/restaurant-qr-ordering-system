@@ -8,7 +8,13 @@ const port = Number(process.env.PORT ?? 3000);
 
 const database = createDatabase();
 await database.sequelize.authenticate();
-const server = createServer(createApp(database));
+const app = createApp(database);
+await app.locals.cleanupMenuImages();
+const photoCleanup = setInterval(() => {
+  void app.locals.cleanupMenuImages().catch(() => logger.warn('Photo cleanup is pending; run npm run media:cleanup to retry.'));
+}, 60 * 60 * 1000);
+photoCleanup.unref();
+const server = createServer(app);
 
 server.on('error', (error) => {
   logger.error(`HTTP server error: ${error.message}`);
@@ -48,6 +54,7 @@ server.listen(port, () => {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
+    clearInterval(photoCleanup);
     server.close(() => {
       void database.sequelize.close().catch(() => { process.exitCode = 1; });
     });

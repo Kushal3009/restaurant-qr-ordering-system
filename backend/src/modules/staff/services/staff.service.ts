@@ -103,6 +103,8 @@ export function createStaffService(database: StaffDatabase, config: StaffConfig)
   }
 
   return {
+    // Reuse the staff mutation lock and recheck current access inside menu writes.
+    adminTransaction: adminWrite,
     async bootstrap(input: { email: string; displayName: string }) {
       return write(async (transaction) => {
         const state = await StaffSetupState.findByPk(1, { transaction });

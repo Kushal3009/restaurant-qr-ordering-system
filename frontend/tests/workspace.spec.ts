@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -42,6 +43,7 @@ async function navigate(page: Page, label: string) {
 test("sign-in feedback, overview and responsive navigation", async ({
   page,
 }, testInfo) => {
+  const dishName = `Test paneer dish ${testInfo.project.name}`;
   await page.goto("/login");
   await page
     .getByLabel("Work email", { exact: true })
@@ -78,6 +80,64 @@ test("sign-in feedback, overview and responsive navigation", async ({
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await navigate(page, "Menu settings");
+  await expect(
+    page
+      .getByRole("group", { name: "Menu categories", exact: true })
+      .getByRole("button", { name: "Desserts", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Menu settings", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Add dish", exact: true }).click();
+  const dishDialog = page.getByRole("dialog");
+  await dishDialog.getByLabel("Dish name", { exact: true }).fill(dishName);
+  await dishDialog.getByLabel("Price (₹)", { exact: true }).fill("250");
+  await dishDialog
+    .getByRole("combobox", { name: "Food preference", exact: true })
+    .selectOption("VEG");
+  await dishDialog
+    .getByRole("button", { name: "Save dish & add photos", exact: true })
+    .click();
+  await expect(
+    dishDialog.getByText("Dish saved to the database. Add photos below."),
+  ).toBeVisible();
+  await dishDialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Draft saved in this browser",
+  );
+  await page.reload();
+  await page.getByLabel("Search dishes", { exact: true }).fill(dishName);
+  await expect(
+    page.getByRole("heading", { name: dishName, exact: true }),
+  ).toBeVisible();
+  await page
+    .getByLabel(`${dishName} available in draft`, { exact: true })
+    .uncheck();
+  await page
+    .getByRole("combobox", { name: "Availability", exact: true })
+    .selectOption("available");
+  await expect(
+    page.getByRole("heading", { name: "No matching dishes", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Availability", exact: true })
+    .selectOption("unavailable");
+  await expect(
+    page.getByRole("heading", { name: dishName, exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await checkAccessibility(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: `test-results/menu-settings-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
 });
 
 test("search, status filters, paging and recoverable load failures", async ({
@@ -335,4 +395,132 @@ test("password change signs out all sessions and accepts only the new password",
     data: { email, password: next },
   });
   expect(loginResult.status()).toBe(200);
+});
+
+test("dish photos upload, cover, ordering, original download, gallery and deletion persist", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const sharp = createRequire(
+    new URL("../../backend/package.json", import.meta.url),
+  )("sharp");
+  const first = await sharp({
+    create: { width: 1600, height: 1200, channels: 3, background: "#dba45c" },
+  })
+    .jpeg({ quality: 95 })
+    .toBuffer();
+  const second = await sharp({
+    create: { width: 900, height: 650, channels: 3, background: "#6f9559" },
+  })
+    .png()
+    .toBuffer();
+  const name =
+    testInfo.project.name === "mobile"
+      ? "Chicken masala"
+      : "Paneer butter masala";
+  await login(page);
+  await navigate(page, "Menu settings");
+  await page.getByLabel("Search dishes", { exact: true }).fill(name);
+  await page
+    .getByRole("button", { name: `Photos for ${name}`, exact: true })
+    .click();
+  const editor = page.getByRole("dialog", { name: "Edit dish", exact: true });
+  const chooser = editor.getByLabel("Choose dish photos", { exact: true });
+  await chooser.setInputFiles([
+    { name: "front-view.jpg", mimeType: "image/jpeg", buffer: first },
+    { name: "side-view.png", mimeType: "image/png", buffer: second },
+  ]);
+  await expect(
+    editor.getByText("2 photos saved. Photos are stored permanently."),
+  ).toBeVisible();
+  await expect(editor.locator(".admin-photo")).toHaveCount(2);
+  await editor
+    .getByRole("button", { name: "Set as cover", exact: true })
+    .click();
+  await expect(
+    editor.locator(".admin-photo").nth(1).getByText("Cover", { exact: true }),
+  ).toBeVisible();
+  await editor
+    .getByRole("button", { name: "Move photo 2 earlier", exact: true })
+    .click();
+  await expect(
+    editor.locator(".admin-photo").first().getByText("Cover", { exact: true }),
+  ).toBeVisible();
+  await checkAccessibility(page);
+  await page.screenshot({
+    path: `test-results/dish-photos-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await editor
+    .getByRole("button", { name: "Preview dish gallery", exact: true })
+    .click();
+  const gallery = page.getByRole("dialog", { name, exact: true });
+  await expect(gallery.locator(".gallery-main img")).toBeVisible();
+  await expect
+    .poll(() =>
+      gallery
+        .locator(".gallery-main img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await gallery
+    .getByRole("button", { name: "Next photo", exact: true })
+    .click();
+  await expect(
+    gallery.getByText("Photo 2 of 2", { exact: true }),
+  ).toBeVisible();
+  await gallery
+    .getByRole("button", { name: "Previous photo", exact: true })
+    .click();
+  await checkAccessibility(page);
+  await gallery.getByRole("button", { name: "Close", exact: true }).click();
+  const downloadPromise = page.waitForEvent("download");
+  await editor
+    .getByRole("button", { name: "Download original photo 1", exact: true })
+    .click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("dish-original.png");
+  await chooser.setInputFiles({
+    name: "broken.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("not a photo"),
+  });
+  await expect(
+    editor.getByText("Upload failed", { exact: true }),
+  ).toBeVisible();
+  await expect(editor.getByRole("alert")).toContainText("could not be read");
+  await editor
+    .getByRole("button", { name: "Remove selected broken.png", exact: true })
+    .click();
+  await editor.getByRole("button", { name: "Close", exact: true }).click();
+  await page.reload();
+  await page.getByLabel("Search dishes", { exact: true }).fill(name);
+  await expect(
+    page.getByRole("button", { name: `View photos of ${name}`, exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: `Photos for ${name}`, exact: true })
+    .click();
+  await expect(editor.locator(".admin-photo")).toHaveCount(2);
+  page.once("dialog", (dialog) => dialog.accept());
+  await editor
+    .getByRole("button", { name: "Remove photo 1", exact: true })
+    .click();
+  await expect(editor.locator(".admin-photo")).toHaveCount(1);
+  await expect(
+    editor.locator(".admin-photo").getByText("Cover", { exact: true }),
+  ).toBeVisible();
+  await editor.getByRole("button", { name: "Close", exact: true }).click();
+  await page.reload();
+  await page.getByLabel("Search dishes", { exact: true }).fill(name);
+  await page
+    .getByRole("button", { name: `Photos for ${name}`, exact: true })
+    .click();
+  await expect(editor.locator(".admin-photo")).toHaveCount(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await editor.getByRole("button", { name: "Close", exact: true }).click();
 });

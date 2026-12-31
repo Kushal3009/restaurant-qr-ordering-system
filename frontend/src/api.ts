@@ -73,6 +73,7 @@ export async function api<T>(
   path: string,
   options: RequestInit = {},
   authenticated = true,
+  responseType: "json" | "blob" = "json",
 ): Promise<T> {
   const token = authenticated ? session.get() : null;
   let response: Response;
@@ -80,7 +81,9 @@ export async function api<T>(
     response = await fetch(`/api${path}`, {
       ...options,
       headers: {
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.body && !(options.body instanceof FormData)
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
@@ -113,6 +116,9 @@ export async function api<T>(
       result.correlationId,
     );
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  if (response.status === 204) return undefined as T;
+  return responseType === "blob"
+    ? ((await response.blob()) as T)
+    : response.json();
 }
 export const body = (value: unknown) => JSON.stringify(value);

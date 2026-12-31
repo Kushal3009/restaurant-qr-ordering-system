@@ -9,6 +9,7 @@ import { once } from 'node:events';
 import { createApp } from '../src/app.ts';
 import { createDatabase } from '../src/config/database.ts';
 import { migrateStaffDatabase } from '../src/modules/staff/database/migrate.ts';
+import { migrateMenuCategories, migrateMenuDatabase } from '../src/modules/menu/database/migrate.ts';
 import { createStaffService } from '../src/modules/staff/services/staff.service.ts';
 import { hashToken } from '../src/modules/staff/utilities/credentials.ts';
 
@@ -33,7 +34,8 @@ test('Staff APIs against an isolated PostgreSQL database', async (t) => {
     const { sequelize, models } = database;
     const service = createStaffService(database, config);
     await migrateStaffDatabase(database);
-    server = createApp(database, config).listen(0, '127.0.0.1');
+    await migrateMenuDatabase(database);
+    server = createApp(database, config, { menuUploadDir: join(directory, 'uploads') }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -56,6 +58,12 @@ test('Staff APIs against an isolated PostgreSQL database', async (t) => {
     let setupToken;
 
     await t.test('Migration is repeatable and database checks reject invalid direct writes', async () => {
+      await Promise.all([migrateMenuCategories(database), migrateMenuCategories(database)]);
+      const [categories] = await sequelize.query('SELECT id, name FROM menu_categories');
+      assert.equal(categories.length, 10);
+      await Promise.all([migrateMenuDatabase(database), migrateMenuDatabase(database)]);
+      const [menuItems] = await sequelize.query('SELECT id FROM menu_items');
+      assert.equal(menuItems.length, 20);
       await Promise.all([migrateStaffDatabase(database), migrateStaffDatabase(database)]);
       assert.equal(await models.Role.count(), 3);
       assert.equal(await models.Permission.count(), 23);
@@ -97,6 +105,17 @@ test('Staff APIs against an isolated PostgreSQL database', async (t) => {
       const login = await request('POST', '/api/auth/login', { email: ' ADMIN@example.com ', password });
       assert.equal(login.status, 200);
       adminToken = login.data.token;
+      assert.equal((await request('GET', '/api/admin/menu/categories')).status, 401);
+      const menuCategories = await request('GET', '/api/admin/menu/categories', undefined, adminToken);
+      assert.equal(menuCategories.status, 200);
+      assert.equal(menuCategories.data.categories.length, 10);
+      assert.equal(menuCategories.data.categories[0].name, 'Starters');
+      const menuItems = await request('GET', '/api/admin/menu/items', undefined, adminToken);
+      assert.equal(menuItems.status, 200);
+      assert.equal(menuItems.data.items.length, 20);
+      assert.equal(menuItems.data.items[0].price, 22000);
+      assert.equal(menuItems.data.items[0].isSample, true);
+      assert.equal((await request('GET', '/api/admin/menu/items')).status, 401);
       assert.equal(login.data.staff.status, 'ACTIVE');
       assert.equal(login.headers.get('cache-control'), 'no-store');
       assert.ok(login.headers.get('x-correlation-id'));
@@ -129,6 +148,8 @@ test('Staff APIs against an isolated PostgreSQL database', async (t) => {
       assert.equal((await request('POST', '/api/auth/complete-setup', { token: setupToken, password })).status, 200);
       const login = await request('POST', '/api/auth/login', { email: 'manager@example.com', password });
       staffToken = login.data.token;
+      assert.equal((await request('GET', '/api/admin/menu/categories', undefined, staffToken)).status, 403);
+      assert.equal((await request('GET', '/api/admin/menu/items', undefined, staffToken)).status, 403);
       assert.equal((await request('GET', '/api/admin/staff', undefined, staffToken)).status, 403);
       assert.equal((await request('PATCH', '/api/auth/me', { displayName: 'Updated Manager' }, staffToken)).status, 200);
       assert.equal((await request('GET', '/api/auth/me', undefined, staffToken)).data.staff.displayName, 'Updated Manager');

@@ -21,6 +21,8 @@ npm run dev
 
 The migration creates the eight staff tables, database constraints, indexes, three default roles, 23 permissions, and initial permission grants. It records completion in `staff_schema_migrations`. Repeating the migration preserves subsequent permission edits. Migrations run in a transaction and serialize concurrent runners.
 
+The menu migrations create `menu_categories` and `menu_items`, tracked separately in `menu_schema_migrations`. They seed ten default categories and twenty sample dishes (two per category) with INR prices, vegetarian/non-vegetarian labels, descriptions, and availability. Prices are stored as integer paise in `price_paise`; the API's `price` field uses the same unit. Sample rows have `is_sample = true` and need price review before real service. Reruns do not duplicate or overwrite existing records. Signed-in admins can read them through `GET /api/admin/menu/categories` and `GET /api/admin/menu/items`. Menu editing APIs remain future work.
+
 The bootstrap command prints an invited admin account and `access.token`. Use that token with `POST /api/auth/complete-setup` to choose the admin password. Bootstrap can create the initial admin once. To replace an expired initial setup token before activation, run the following command.
 
 ```bash
